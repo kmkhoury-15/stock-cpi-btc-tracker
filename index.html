@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Markets &times; Policy — Index Performance vs Fed Funds &amp; CPI</title>
+<meta name="description" content="Compare equity index and Bitcoin performance over a presidential term against the Fed Funds Rate and CPI inflation. Runs entirely in the browser." />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+  :root{
+    /* surfaces */
+    --page:#eef1f6;
+    --navy:#0e1626;
+    --navy-2:#0a111e;
+    --surface:#ffffff;
+    --line:#e4e8f0;
+    --line-strong:#cdd5e3;
+
+    /* ink */
+    --ink:#131a26;
+    --ink-2:#56627a;
+    --ink-3:#8893a8;
+    --on-navy:#eaeff8;
+    --on-navy-2:#93a2bc;
+
+    /* accent */
+    --brass:#c39433;
+    --brass-2:#e2b85a;
+
+    /* data series */
+    --c-sp:#3b6fd4;
+    --c-dow:#7c5cf0;
+    --c-nasdaq:#159e86;
+    --c-btc:#e0832f;
+    --fed:#1f7a4d;     /* Fed Funds — dark green (matches original script) */
+    --cpi:#d23b3b;     /* CPI — red (matches original script) */
+
+    --shadow:0 1px 2px rgba(16,24,40,.05), 0 8px 24px -12px rgba(16,24,40,.18);
+    --radius:14px;
+    --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--page);
+    color:var(--ink);
+    font-family:"Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  a{color:inherit}
+
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+
+  /* ---------- header band ---------- */
+  header.hero{
+    background:
+      radial-gradient(120% 140% at 88% -20%, rgba(195,148,51,.18), transparent 55%),
+      linear-gradient(180deg, var(--navy), var(--navy-2));
+    color:var(--on-navy);
+    border-bottom:1px solid #0a0f1a;
+  }
+  .hero-inner{padding:30px 0 34px}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:12px;letter-spacing:.28em;text-transform:uppercase;
+    color:var(--brass-2);margin:0 0 12px;font-weight:500;
+  }
+  h1{
+    font-family:"Space Grotesk", sans-serif;
+    font-weight:700;letter-spacing:-.02em;
+    font-size:clamp(26px,4.4vw,40px);line-height:1.05;margin:0 0 10px;
+  }
+  .hero p{margin:0;color:var(--on-navy-2);max-width:62ch;font-size:15px}
+
+  /* ---------- controls ---------- */
+  main{padding:24px 0 64px}
+  .card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+  }
+  .panel{margin-top:22px;padding:20px}
+  .controls{padding:20px;margin-top:-26px;position:relative;z-index:2}
+
+  .grid{display:grid;gap:16px 18px;grid-template-columns:repeat(12,1fr)}
+  .field{display:flex;flex-direction:column;gap:6px}
+  .col-3{grid-column:span 3}
+  .col-4{grid-column:span 4}
+  .col-6{grid-column:span 6}
+  .col-12{grid-column:span 12}
+
+  label{font-size:12.5px;font-weight:600;color:var(--ink-2);letter-spacing:.01em}
+  .hint{font-size:11.5px;color:var(--ink-3);font-weight:400}
+
+  input[type=text],input[type=date],input[type=password],select{
+    font:inherit;font-size:14px;color:var(--ink);
+    background:#fff;border:1px solid var(--line-strong);border-radius:9px;
+    padding:9px 11px;width:100%;transition:border-color .12s, box-shadow .12s;
+  }
+  input[type=date]{font-family:var(--mono);font-size:13px}
+  input:focus,select:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px rgba(195,148,51,.18)}
+
+  .segmented{display:inline-flex;background:#f1f3f8;border:1px solid var(--line-strong);border-radius:9px;padding:3px;gap:3px}
+  .segmented input{position:absolute;opacity:0;pointer-events:none}
+  .segmented label{
+    cursor:pointer;font-weight:600;font-size:13px;color:var(--ink-2);
+    padding:6px 14px;border-radius:6px;transition:.12s;letter-spacing:0;
+  }
+  .segmented input:checked + label{background:#fff;color:var(--ink);box-shadow:var(--shadow)}
+  .segmented input:focus-visible + label{box-shadow:0 0 0 3px rgba(195,148,51,.35)}
+
+  .actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:18px}
+  button.run{
+    font:inherit;font-weight:600;font-size:14.5px;color:#1a1407;
+    background:linear-gradient(180deg,var(--brass-2),var(--brass));
+    border:1px solid #a87f24;border-radius:10px;padding:11px 22px;cursor:pointer;
+    display:inline-flex;align-items:center;gap:9px;transition:filter .12s, transform .04s;
+  }
+  button.run:hover{filter:brightness(1.04)}
+  button.run:active{transform:translateY(1px)}
+  button.run:disabled{filter:grayscale(.5) opacity(.65);cursor:progress}
+  button.ghost{
+    font:inherit;font-weight:600;font-size:13.5px;color:var(--ink-2);
+    background:#fff;border:1px solid var(--line-strong);border-radius:10px;padding:10px 16px;cursor:pointer;
+  }
+  button.ghost:hover{border-color:var(--ink-3);color:var(--ink)}
+  button.ghost:disabled{opacity:.5;cursor:not-allowed}
+
+  .spinner{
+    width:15px;height:15px;border-radius:50%;
+    border:2px solid rgba(26,20,7,.35);border-top-color:#1a1407;
+    animation:spin .7s linear infinite;display:none;
+  }
+  button.run.busy .spinner{display:inline-block}
+  button.run.busy .run-label{opacity:.85}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  details.advanced{margin-top:16px;border-top:1px dashed var(--line-strong);padding-top:14px}
+  details.advanced summary{
+    cursor:pointer;font-size:13px;font-weight:600;color:var(--ink-2);
+    list-style:none;display:inline-flex;align-items:center;gap:7px;
+  }
+  details.advanced summary::-webkit-details-marker{display:none}
+  details.advanced summary::before{content:"+";font-family:var(--mono);color:var(--brass);font-weight:600}
+  details.advanced[open] summary::before{content:"–"}
+  .sym-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:14px}
+
+  /* ---------- status ---------- */
+  .status{margin-top:16px;min-height:22px;font-size:13.5px}
+  .status .step{color:var(--ink-2);font-family:var(--mono);font-size:12.5px}
+  .status .err{
+    color:#7a1f1f;background:#fdeceb;border:1px solid #f4c9c5;border-radius:10px;
+    padding:12px 14px;display:block;
+  }
+  .status .err b{font-weight:600}
+  .status .err a{color:#9a2a22;font-weight:600}
+  .status .ok{color:var(--fed);font-family:var(--mono);font-size:12.5px}
+
+  /* ---------- results ---------- */
+  #results{display:none}
+  .panel-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:6px}
+  .panel-head h2{
+    font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:18px;letter-spacing:-.01em;margin:0;
+  }
+  .panel-head .sub{font-size:12.5px;color:var(--ink-3);margin-top:2px}
+  .panel-head .range{font-family:var(--mono);font-size:12px;color:var(--ink-2);white-space:nowrap}
+
+  /* readout strip — the live instrument */
+  .readout{
+    display:flex;flex-wrap:wrap;gap:4px 18px;align-items:baseline;
+    border:1px solid var(--line);border-radius:10px;background:#fafbfd;
+    padding:9px 14px;margin:14px 0 6px;min-height:42px;
+  }
+  .readout .date{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);font-weight:500;margin-right:4px}
+  .readout .chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+  .readout .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+  .readout .nm{color:var(--ink-2)}
+  .readout .vl{font-family:var(--mono);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .readout .muted{color:var(--ink-3);font-size:12px}
+
+  .chart-box{position:relative;height:340px}
+  .chart-box.tall{height:300px}
+
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px}
+  .legend .item{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);cursor:pointer;user-select:none}
+  .legend .item.off{opacity:.4}
+  .legend .swatch{width:14px;height:3px;border-radius:2px}
+  .legend .swatch.dash{height:0;border-top:2px dashed currentColor;width:16px}
+
+  /* table */
+  .table-tools{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+  .scroll{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:360px}
+  table{border-collapse:collapse;width:100%;font-size:12.5px}
+  th,td{padding:7px 12px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#fff}
+  thead th{position:sticky;top:0;background:#f6f8fb;font-weight:600;color:var(--ink-2);z-index:1;font-size:11.5px;letter-spacing:.02em}
+  tbody td{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+  tbody tr:hover td{background:#f9fbfe}
+
+  /* footer */
+  footer{border-top:1px solid var(--line);margin-top:36px;padding-top:22px;color:var(--ink-2);font-size:12.5px}
+  footer h3{font-family:"Space Grotesk",sans-serif;font-size:13px;letter-spacing:.02em;text-transform:uppercase;color:var(--ink-3);margin:0 0 8px}
+  footer ul{margin:0 0 16px;padding-left:18px}
+  footer li{margin:3px 0}
+  footer .disclaimer{color:var(--ink-3);font-size:11.5px;max-width:80ch}
+
+  @media (max-width:760px){
+    .col-3,.col-4,.col-6{grid-column:span 12}
+    .chart-box{height:300px}
+    .panel-head{flex-direction:column;align-items:flex-start}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap hero-inner">
+    <p class="eyebrow">Markets &times; Policy</p>
+    <h1>Index performance vs. the Fed Funds Rate &amp; CPI</h1>
+    <p>Pick a term and a date window, then read equity and Bitcoin performance against the two levers that move them: the federal funds rate and inflation. Everything runs in your browser — no server required.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ---------------- Controls ---------------- -->
+  <section class="card controls" aria-label="Inputs">
+    <div class="grid">
+      <div class="field col-3">
+        <label for="president">Term label</label>
+        <input id="president" type="text" list="presidents" value="Trump" autocomplete="off" />
+        <datalist id="presidents">
+          <option value="Biden"></option><option value="Trump"></option>
+          <option value="Obama"></option><option value="Bush"></option>
+        </datalist>
+        <span class="hint">Shown in the chart title.</span>
+      </div>
+
+      <div class="field col-3">
+        <label for="start">Start date</label>
+        <input id="start" type="date" value="2021-01-20" />
+      </div>
+
+      <div class="field col-3">
+        <label for="end">End date</label>
+        <input id="end" type="date" value="2025-01-20" />
+      </div>
+
+      <div class="field col-3">
+        <label>CPI change</label>
+        <div class="segmented" role="radiogroup" aria-label="CPI change basis">
+          <input type="radio" id="yoy" name="cpi" value="YoY" checked />
+          <label for="yoy">YoY</label>
+          <input type="radio" id="mom" name="cpi" value="MoM" />
+          <label for="mom">MoM</label>
+        </div>
+        <span class="hint">Year-over-year or month-over-month.</span>
+      </div>
+
+      <div class="field col-6">
+        <label for="apikey">Alpha Vantage API key
+          <span class="hint">— free key from
+            <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">alphavantage.co</a>
+          </span>
+        </label>
+        <input id="apikey" type="password" placeholder="Paste your free key" autocomplete="off" spellcheck="false" />
+        <span class="hint">Stored only in this browser. Series are cached for 12&nbsp;hours to conserve the free daily quota.</span>
+      </div>
+    </div>
+
+    <details class="advanced">
+      <summary>Advanced — symbols</summary>
+      <p class="hint" style="margin:10px 0 0">
+        Index symbols use liquid ETF proxies that the free Alpha Vantage tier supports. Swap them if your key supports raw index symbols (e.g. <code>ONEQ</code> for the Nasdaq Composite).
+      </p>
+      <div class="sym-grid">
+        <div class="field"><label for="sym-sp">S&amp;P 500</label><input id="sym-sp" type="text" value="SPY" /></div>
+        <div class="field"><label for="sym-dow">Dow Jones</label><input id="sym-dow" type="text" value="DIA" /></div>
+        <div class="field"><label for="sym-nasdaq">NASDAQ</label><input id="sym-nasdaq" type="text" value="QQQ" /></div>
+        <div class="field"><label for="sym-btc">Bitcoin</label><input id="sym-btc" type="text" value="BTC" /></div>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button id="run" class="run" type="button">
+        <span class="spinner" aria-hidden="true"></span>
+        <span class="run-label">Build dashboard</span>
+      </button>
+      <button id="clearCache" class="ghost" type="button" title="Forget cached series and re-download on next run">Clear cache</button>
+    </div>
+
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+  </section>
+
+  <!-- ---------------- Results ---------------- -->
+  <section id="results" aria-label="Results">
+
+    <div class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="title-indexes">Index performance</h2>
+          <div class="sub">Percent change from the first trading day in range.</div>
+        </div>
+        <div class="range" id="range-label"></div>
+      </div>
+      <div class="readout" id="readout" aria-hidden="true"></div>
+      <div class="chart-box"><canvas id="chartIdx"></canvas></div>
+      <div class="legend" id="legend-idx"></div>
+    </div>
+
+    <div class="card panel">
+      <div class="panel-head">
+        <div>
+          <h2>Monetary policy &amp; inflation</h2>
+          <div class="sub">Fed Funds Rate (left axis) against CPI change (right axis).</div>
+        </div>
+      </div>
+      <div class="chart-box tall"><canvas id="chartMacro"></canvas></div>
+      <div class="legend" id="legend-macro"></div>
+    </div>
+
+    <div class="card panel">
+      <div class="table-tools">
+        <div class="panel-head" style="margin:0">
+          <div><h2>Underlying data</h2><div class="sub">Aligned to trading days; monthly series carried forward.</div></div>
+        </div>
+        <button id="csv" class="ghost" type="button">Download CSV</button>
+      </div>
+      <div class="scroll"><table id="dataTable"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <footer>
+    <h3>Data &amp; method</h3>
+    <ul>
+      <li><b>Source.</b> All series come from Alpha Vantage: daily closes for the index proxies and Bitcoin, plus the monthly federal funds rate and CPI (CPIAUCSL equivalent).</li>
+      <li><b>Index performance.</b> Each series is rebased to its first close inside the window: <code>(price / first − 1) × 100</code>.</li>
+      <li><b>CPI change.</b> YoY compares each month to twelve months earlier; MoM to the prior month — computed on the full history so the first in-range month is correct.</li>
+      <li><b>Proxies &amp; prices.</b> SPY / DIA / QQQ stand in for the indices, and the free tier uses unadjusted closes — so figures track, but won't match a dividend-adjusted index to the basis point. QQQ follows the Nasdaq-100, not the full Composite.</li>
+      <li><b>Quota.</b> The free Alpha Vantage tier is limited per day. Each series is cached for 12 hours, so changing the term, dates, or CPI basis costs no additional requests.</li>
+    </ul>
+    <p class="disclaimer">For research and education only. Not investment advice. Index proxies and unadjusted prices introduce tracking differences; verify against primary sources before relying on any figure.</p>
+  </footer>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+"use strict";
+(function(){
+  // ----------------------------------------------------------------- helpers
+  const $ = sel => document.querySelector(sel);
+  const AV_BASE = "https://www.alphavantage.co/query";
+  const CACHE_TTL = 12 * 60 * 60 * 1000; // 12h
+  const memCache = {};
+
+  const SERIES = {
+    sp:     { color: getCss('--c-sp'),     label: "S&P 500" },
+    dow:    { color: getCss('--c-dow'),    label: "Dow Jones" },
+    nasdaq: { color: getCss('--c-nasdaq'), label: "NASDAQ" },
+    btc:    { color: getCss('--c-btc'),    label: "BTC" },
+  };
+
+  function getCss(v){
+    return getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
+  }
+  function byDate(a,b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; }
+  function fmtPct(v, withSign){
+    if (v === null || v === undefined || Number.isNaN(v)) return "—";
+    const s = v.toFixed(2);
+    return (withSign && v > 0 ? "+" : "") + s + "%";
+  }
+
+  // localStorage may be unavailable (private mode / sandbox); fall back to memory.
+  const store = {
+    get(key){
+      try { const r = localStorage.getItem(key); if (r) return JSON.parse(r); } catch(e){}
+      return memCache[key] || null;
+    },
+    set(key, rec){
+      memCache[key] = rec;
+      try { localStorage.setItem(key, JSON.stringify(rec)); } catch(e){}
+    },
+    clearAv(){
+      Object.keys(memCache).forEach(k => { if (k.startsWith("av:")) delete memCache[k]; });
+      try {
+        Object.keys(localStorage).forEach(k => { if (k.startsWith("av:")) localStorage.removeItem(k); });
+      } catch(e){}
+    }
+  };
+
+  // ----------------------------------------------------------- data fetching
+  async function avFetch(params){
+    const url = AV_BASE + "?" + new URLSearchParams(params).toString();
+    let res;
+    try { res = await fetch(url); }
+    catch(e){ throw new Error("NETWORK"); }
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const json = await res.json();
+    if (json["Error Message"]) throw new Error("BAD_SYMBOL:" + (params.symbol || params.function));
+    if (json["Note"] || json["Information"]) {
+      const msg = json["Note"] || json["Information"] || "";
+      if (/api key/i.test(msg) && /invalid|missing|provide/i.test(msg)) throw new Error("BAD_KEY");
+      throw new Error("RATE_LIMIT");
+    }
+    return json;
+  }
+
+  // Returns sorted [{date, value}] ascending. Cached by cacheKey.
+  async function getSeries(cacheKey, params, parse){
+    const cached = store.get(cacheKey);
+    if (cached && (Date.now() - cached.t) < CACHE_TTL) return cached.data;
+    const json = await avFetch(params);
+    const data = parse(json);
+    if (!data.length) throw new Error("EMPTY:" + cacheKey);
+    store.set(cacheKey, { t: Date.now(), data });
+    return data;
+  }
+
+  function parseDaily(json){
+    const ts = json["Time Series (Daily)"];
+    if (!ts) return [];
+    return Object.entries(ts)
+      .map(([d,o]) => ({ date:d, value: parseFloat(o["4. close"]) }))
+      .filter(o => Number.isFinite(o.value)).sort(byDate);
+  }
+  function parseCrypto(json){
+    const ts = json["Time Series (Digital Currency Daily)"];
+    if (!ts) return [];
+    return Object.entries(ts).map(([d,o]) => {
+      const ck = Object.keys(o).find(k => /close/i.test(k));
+      return { date:d, value: parseFloat(o[ck]) };
+    }).filter(o => Number.isFinite(o.value)).sort(byDate);
+  }
+  function parseEcon(json){
+    if (!Array.isArray(json.data)) return [];
+    return json.data
+      .map(o => ({ date:o.date, value: parseFloat(o.value) }))
+      .filter(o => Number.isFinite(o.value)).sort(byDate);
+  }
+
+  // ------------------------------------------------------------- computation
+  function sliceRange(series, start, end){
+    return series.filter(p => p.date >= start && p.date <= end);
+  }
+  function pctFromFirst(series){
+    if (!series.length) return [];
+    const base = series[0].value;
+    return series.map(p => ({ date:p.date, value: (p.value/base - 1) * 100 }));
+  }
+  // pct change over `lag` observations on a monthly series
+  function pctChange(series, lag){
+    return series.map((p,i) => {
+      if (i < lag) return { date:p.date, value:null };
+      const prev = series[i-lag].value;
+      return { date:p.date, value: prev ? (p.value/prev - 1) * 100 : null };
+    });
+  }
+
+  // Map a (possibly sparse / monthly) series onto a master date axis.
+  // Forward-carry the last known value so monthly lines stay continuous.
+  function alignForward(masterDates, series){
+    const out = new Array(masterDates.length).fill(null);
+    let j = 0, last = null;
+    for (let i = 0; i < masterDates.length; i++){
+      while (j < series.length && series[j].date <= masterDates[i]) { last = series[j].value; j++; }
+      out[i] = last;
+    }
+    return out;
+  }
+  // Exact placement onto master axis (null where absent) — for daily index lines.
+  function alignExact(masterDates, series){
+    const m = new Map(series.map(p => [p.date, p.value]));
+    return masterDates.map(d => m.has(d) ? m.get(d) : null);
+  }
+
+  // -------------------------------------------------------------- rendering
+  let chartIdx = null, chartMacro = null, lastBuild = null;
+
+  // plugin: vertical crosshair driven by chart.$cross
+  const crosshair = {
+    id: "crosshair",
+    afterDatasetsDraw(chart){
+      const idx = chart.$cross;
+      if (idx === null || idx === undefined) return;
+      const x = chart.scales.x.getPixelForValue(idx);
+      if (!Number.isFinite(x)) return;
+      const { top, bottom } = chart.chartArea;
+      const c = chart.ctx;
+      c.save();
+      c.beginPath(); c.moveTo(x, top); c.lineTo(x, bottom);
+      c.lineWidth = 1; c.strokeStyle = "rgba(195,148,51,.85)";
+      c.setLineDash([4,3]); c.stroke();
+      c.restore();
+    }
+  };
+
+  function lineDataset(label, color, data, opts){
+    return Object.assign({
+      label, data, borderColor: color, backgroundColor: color,
+      borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 0,
+      tension: 0.12, spanGaps: true, fill: false
+    }, opts || {});
+  }
+
+  function buildCharts(model){
+    const { masterDates, idxSeries, fed, cpi, cpiLabel, president, start, end } = model;
+
+    $("#title-indexes").textContent = "Index performance under " + (president || "—");
+    $("#range-label").textContent = start + "  →  " + end;
+
+    if (chartIdx) chartIdx.destroy();
+    if (chartMacro) chartMacro.destroy();
+
+    const baseScales = {
+      x: { type:"category", labels:masterDates, ticks:{ maxTicksLimit:8, color:"#8893a8", font:{ size:11 } },
+           grid:{ display:false } }
+    };
+    const commonOpts = {
+      responsive:true, maintainAspectRatio:false, animation:{ duration:300 },
+      interaction:{ mode:"index", intersect:false },
+      plugins:{ legend:{ display:false }, tooltip:{ enabled:false } },
+    };
+
+    // ---- chart 1: indexes ----
+    const idxDatasets = Object.keys(idxSeries).map(k =>
+      lineDataset(SERIES[k].label, SERIES[k].color, idxSeries[k]));
+    chartIdx = new Chart($("#chartIdx"), {
+      type:"line", data:{ labels:masterDates, datasets:idxDatasets },
+      options: Object.assign({}, commonOpts, {
+        scales: Object.assign({}, baseScales, {
+          y:{ ticks:{ color:"#8893a8", font:{ size:11 }, callback:v => v+"%" },
+              grid:{ color:"#eef1f6" },
+              title:{ display:true, text:"Change from start (%)", color:"#56627a", font:{ size:11 } } }
+        })
+      }),
+      plugins:[crosshair]
+    });
+
+    // ---- chart 2: macro dual axis ----
+    const fedDs = lineDataset("Fed Funds Rate", getCss('--fed'), fed, { yAxisID:"yFed", borderWidth:2 });
+    const cpiDs = lineDataset(cpiLabel, getCss('--cpi'), cpi, { yAxisID:"yCpi", borderWidth:2, borderDash:[5,3] });
+    chartMacro = new Chart($("#chartMacro"), {
+      type:"line", data:{ labels:masterDates, datasets:[fedDs, cpiDs] },
+      options: Object.assign({}, commonOpts, {
+        scales: Object.assign({}, baseScales, {
+          yFed:{ position:"left", ticks:{ color:getCss('--fed'), font:{ size:11 }, callback:v=>v+"%" },
+                 grid:{ color:"#eef1f6" },
+                 title:{ display:true, text:"Fed Funds Rate (%)", color:getCss('--fed'), font:{ size:11 } } },
+          yCpi:{ position:"right", ticks:{ color:getCss('--cpi'), font:{ size:11 }, callback:v=>v+"%" },
+                 grid:{ display:false },
+                 title:{ display:true, text:cpiLabel, color:getCss('--cpi'), font:{ size:11 } } }
+        })
+      }),
+      plugins:[crosshair]
+    });
+
+    buildLegends(model);
+    wireHover(model);
+    showReadout(model, masterDates.length - 1); // default: latest
+  }
+
+  function buildLegends(model){
+    const li = $("#legend-idx"); li.innerHTML = "";
+    Object.keys(model.idxSeries).forEach((k,i) => {
+      li.appendChild(legendItem(chartIdx, i, SERIES[k].label, SERIES[k].color, false));
+    });
+    const lm = $("#legend-macro"); lm.innerHTML = "";
+    lm.appendChild(legendItem(chartMacro, 0, "Fed Funds Rate", getCss('--fed'), false));
+    lm.appendChild(legendItem(chartMacro, 1, model.cpiLabel, getCss('--cpi'), true));
+  }
+  function legendItem(chart, dsIndex, label, color, dashed){
+    const el = document.createElement("span");
+    el.className = "item";
+    el.innerHTML = '<span class="swatch'+(dashed?' dash':'')+'" style="'+
+      (dashed?'color:'+color:'background:'+color)+'"></span><span>'+label+'</span>';
+    el.addEventListener("click", () => {
+      const vis = chart.isDatasetVisible(dsIndex);
+      chart.setDatasetVisibility(dsIndex, !vis);
+      el.classList.toggle("off", vis);
+      chart.update();
+    });
+    return el;
+  }
+
+  // hover sync across both panels + readout strip
+  function wireHover(model){
+    function handler(srcChart){
+      return ev => {
+        const pts = srcChart.getElementsAtEventForMode(ev, "index", { intersect:false }, false);
+        if (!pts.length) return;
+        const idx = pts[0].index;
+        setCross(idx);
+        showReadout(model, idx);
+      };
+    }
+    function leave(){
+      setCross(null);
+      showReadout(model, model.masterDates.length - 1);
+    }
+    [chartIdx, chartMacro].forEach(ch => {
+      ch.canvas.onmousemove = handler(ch);
+      ch.canvas.onmouseleave = leave;
+    });
+  }
+  function setCross(idx){
+    [chartIdx, chartMacro].forEach(ch => { if (ch){ ch.$cross = idx; ch.draw(); } });
+  }
+
+  function showReadout(model, idx){
+    const ro = $("#readout");
+    const date = model.masterDates[idx];
+    if (!date){ ro.innerHTML = '<span class="muted">Hover the chart to inspect a date.</span>'; return; }
+    let html = '<span class="date">'+date+'</span>';
+    Object.keys(model.idxSeries).forEach(k => {
+      const v = model.idxSeries[k][idx];
+      html += chip(SERIES[k].color, false, SERIES[k].label, fmtPct(v, true));
+    });
+    html += chip(getCss('--fed'), false, "Fed", fmtPct(model.fed[idx], false));
+    html += chip(getCss('--cpi'), true, model.cpiShort, fmtPct(model.cpi[idx], true));
+    ro.innerHTML = html;
+  }
+  function chip(color, dashed, name, val){
+    const dot = dashed
+      ? '<span class="dot" style="background:transparent;border-bottom:2px dashed '+color+';height:2px;border-radius:0"></span>'
+      : '<span class="dot" style="background:'+color+'"></span>';
+    return '<span class="chip">'+dot+'<span class="nm">'+name+'</span> <span class="vl">'+val+'</span></span>';
+  }
+
+  // -------------------------------------------------------------- data table
+  function buildTable(model){
+    const cols = ["Date", ...Object.keys(model.idxSeries).map(k=>SERIES[k].label), "Fed", model.cpiShort];
+    const thead = $("#dataTable thead"); const tbody = $("#dataTable tbody");
+    thead.innerHTML = "<tr>" + cols.map(c=>"<th>"+c+"</th>").join("") + "</tr>";
+    // Sample for readability: keep ~ every Nth row but always first & last.
+    const N = model.masterDates.length;
+    const step = Math.max(1, Math.floor(N / 400));
+    let rows = "";
+    for (let i = 0; i < N; i += step){
+      rows += tableRow(model, i);
+    }
+    if ((N-1) % step !== 0) rows += tableRow(model, N-1);
+    tbody.innerHTML = rows;
+  }
+  function tableRow(model, i){
+    const cells = [model.masterDates[i]];
+    Object.keys(model.idxSeries).forEach(k => cells.push(fmtCell(model.idxSeries[k][i])));
+    cells.push(fmtCell(model.fed[i]));
+    cells.push(fmtCell(model.cpi[i]));
+    return "<tr>" + cells.map((c,ci)=>"<td>"+c+"</td>").join("") + "</tr>";
+  }
+  function fmtCell(v){ return (v===null||v===undefined||Number.isNaN(v)) ? "" : v.toFixed(2); }
+
+  function downloadCsv(model){
+    const cols = ["date", ...Object.keys(model.idxSeries).map(k=>SERIES[k].label.replace(/\s+/g,"_")),
+                  "fed_funds_rate", model.cpiShort.replace(/\s+/g,"_")];
+    const lines = [cols.join(",")];
+    for (let i = 0; i < model.masterDates.length; i++){
+      const row = [model.masterDates[i]];
+      Object.keys(model.idxSeries).forEach(k => row.push(fmtCell(model.idxSeries[k][i])));
+      row.push(fmtCell(model.fed[i]));
+      row.push(fmtCell(model.cpi[i]));
+      lines.push(row.join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type:"text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "markets_policy_" + model.start + "_" + model.end + ".csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // ------------------------------------------------------------------- flow
+  function setStatus(html){ $("#status").innerHTML = html; }
+  function step(msg){ setStatus('<span class="step">'+msg+'</span>'); }
+
+  function errorBox(code, detail){
+    const map = {
+      NETWORK: "Couldn't reach Alpha Vantage. Check your connection — or a browser extension may be blocking the request.",
+      BAD_KEY: 'That API key was rejected. Grab a free one at <a href="https://www.alphavantage.co/support/#api-key" target="_blank" rel="noopener">alphavantage.co</a>.',
+      RATE_LIMIT: "Alpha Vantage's free daily request limit was hit. Cached series still work — try again later, or reuse data you've already loaded today.",
+    };
+    let msg;
+    if (map[code]) msg = map[code];
+    else if (code.startsWith("BAD_SYMBOL")) msg = "Symbol not recognized by Alpha Vantage: <b>"+code.split(":")[1]+"</b>. Check the Advanced panel.";
+    else if (code.startsWith("EMPTY")) msg = "No data came back for one of the series. Try a different symbol or a wider date range.";
+    else msg = "Something went wrong: " + (detail || code);
+    setStatus('<span class="err"><b>Can\'t build the dashboard.</b><br>'+msg+'</span>');
+  }
+
+  async function run(){
+    const btn = $("#run");
+    const president = $("#president").value.trim();
+    const start = $("#start").value;
+    const end = $("#end").value;
+    const cpiType = (document.querySelector('input[name=cpi]:checked')||{}).value || "YoY";
+    const key = $("#apikey").value.trim();
+    const syms = {
+      sp: $("#sym-sp").value.trim().toUpperCase(),
+      dow: $("#sym-dow").value.trim().toUpperCase(),
+      nasdaq: $("#sym-nasdaq").value.trim().toUpperCase(),
+      btc: $("#sym-btc").value.trim().toUpperCase(),
+    };
+
+    // validate
+    if (!key){ errorBox("BAD_KEY"); $("#apikey").focus(); return; }
+    if (!start || !end){ setStatus('<span class="err">Pick both a start and end date.</span>'); return; }
+    if (start >= end){ setStatus('<span class="err">The start date must come before the end date.</span>'); return; }
+
+    btn.disabled = true; btn.classList.add("busy");
+    $("#clearCache").disabled = true;
+
+    try {
+      // fetch raw full-history series (cached), sequentially to be gentle on the quota
+      step("Fetching S&P 500 (" + syms.sp + ")…");
+      const rawSp = await getSeries("av:eq:"+syms.sp, { function:"TIME_SERIES_DAILY", symbol:syms.sp, outputsize:"full", apikey:key }, parseDaily);
+      step("Fetching Dow Jones (" + syms.dow + ")…");
+      const rawDow = await getSeries("av:eq:"+syms.dow, { function:"TIME_SERIES_DAILY", symbol:syms.dow, outputsize:"full", apikey:key }, parseDaily);
+      step("Fetching NASDAQ (" + syms.nasdaq + ")…");
+      const rawNas = await getSeries("av:eq:"+syms.nasdaq, { function:"TIME_SERIES_DAILY", symbol:syms.nasdaq, outputsize:"full", apikey:key }, parseDaily);
+      step("Fetching Bitcoin (" + syms.btc + ")…");
+      const rawBtc = await getSeries("av:cc:"+syms.btc, { function:"DIGITAL_CURRENCY_DAILY", symbol:syms.btc, market:"USD", apikey:key }, parseCrypto);
+      step("Fetching Fed Funds Rate…");
+      const rawFed = await getSeries("av:fed", { function:"FEDERAL_FUNDS_RATE", interval:"monthly", apikey:key }, parseEcon);
+      step("Fetching CPI…");
+      const rawCpi = await getSeries("av:cpi", { function:"CPI", interval:"monthly", apikey:key }, parseEcon);
+
+      step("Computing…");
+
+      // index pct-change within range
+      const idxRanged = {
+        sp:     pctFromFirst(sliceRange(rawSp,  start, end)),
+        dow:    pctFromFirst(sliceRange(rawDow, start, end)),
+        nasdaq: pctFromFirst(sliceRange(rawNas, start, end)),
+        btc:    pctFromFirst(sliceRange(rawBtc, start, end)),
+      };
+      Object.entries(idxRanged).forEach(([k,v]) => { if (!v.length) throw new Error("EMPTY:"+k); });
+
+      // CPI change on full history, then slice
+      const cpiFull = pctChange(rawCpi, cpiType === "MoM" ? 1 : 12);
+      const cpiRanged = sliceRange(cpiFull, start, end);
+      const fedRanged = sliceRange(rawFed, start, end);
+
+      // master date axis = union of all index dates in range (daily)
+      const dateSet = new Set();
+      Object.values(idxRanged).forEach(arr => arr.forEach(p => dateSet.add(p.date)));
+      const masterDates = Array.from(dateSet).sort();
+      if (!masterDates.length) throw new Error("EMPTY:range");
+
+      const idxSeries = {};
+      Object.keys(idxRanged).forEach(k => { idxSeries[k] = alignExact(masterDates, idxRanged[k]); });
+
+      const cpiShort = cpiType === "MoM" ? "CPI MoM" : "CPI YoY";
+      const model = {
+        president, start, end, masterDates, idxSeries,
+        fed: alignForward(masterDates, fedRanged),
+        cpi: alignForward(masterDates, cpiRanged),
+        cpiLabel: "CPI " + cpiType + " change (%)",
+        cpiShort,
+      };
+      lastBuild = model;
+
+      buildCharts(model);
+      buildTable(model);
+      $("#results").style.display = "block";
+      setStatus('<span class="ok">Done — '+masterDates.length+' trading days from '+start+' to '+end+'.</span>');
+      $("#results").scrollIntoView({ behavior:"smooth", block:"start" });
+
+    } catch(err){
+      console.error(err);
+      errorBox(err.message || "UNKNOWN", err.message);
+    } finally {
+      btn.disabled = false; btn.classList.remove("busy");
+      $("#clearCache").disabled = false;
+    }
+  }
+
+  // ------------------------------------------------------------------ wiring
+  $("#run").addEventListener("click", run);
+  $("#csv").addEventListener("click", () => { if (lastBuild) downloadCsv(lastBuild); });
+  $("#clearCache").addEventListener("click", () => {
+    store.clearAv();
+    setStatus('<span class="ok">Cache cleared. The next run re-downloads every series.</span>');
+  });
+  // restore key from this browser if present
+  try {
+    const savedKey = localStorage.getItem("av:userkey");
+    if (savedKey) $("#apikey").value = savedKey;
+  } catch(e){}
+  $("#apikey").addEventListener("change", e => {
+    try { localStorage.setItem("av:userkey", e.target.value.trim()); } catch(_){}
+  });
+})();
+</script>
+</body>
+</html>
